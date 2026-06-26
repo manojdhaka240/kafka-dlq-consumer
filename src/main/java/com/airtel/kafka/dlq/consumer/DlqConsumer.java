@@ -19,6 +19,7 @@ public class DlqConsumer implements AutoCloseable {
 
     private final KafkaConsumer<String, String> consumer;
     private final DlqMessageAnalyzer analyzer = new DlqMessageAnalyzer();
+    private volatile boolean running = true;
 
     public DlqConsumer() {
         Properties props = new Properties();
@@ -27,7 +28,7 @@ public class DlqConsumer implements AutoCloseable {
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
         props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
         props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "latest");
-        props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "true");
+        props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false");
 
         this.consumer = new KafkaConsumer<>(props);
         this.consumer.subscribe(Collections.singletonList(getConfig("dlq.kafka.topic", "air_feast_uat")));
@@ -35,13 +36,29 @@ public class DlqConsumer implements AutoCloseable {
 
     public void start() {
         log.info("Consuming DLQ messages");
-        while (!Thread.currentThread().isInterrupted()) {
-            ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(1000));
-            for (ConsumerRecord<String, String> record : records) {
-                log.info("Received DLQ message: topic={}, partition={}, offset={}, key={}",
-                        record.topic(), record.partition(), record.offset(), record.key());
-                analyzer.analyze(record.value());
+        try {
+            while (running) {
+                ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(1000));
+                for (ConsumerRecord<String, String> record : records) {
+                    try {
+                        log.info("Received DLQ message: topic={}, partition={}, offset={}, key={}",
+                                record.topic(), record.partition(), record.offset(), record.key());
+                        analyzer.analyze(record.value());
+                    } catch (Exception e) {
+                        log.error("Failed to analyze record at offset {}: {}", record.offset(), e.getMessage(), e);
+                    }
+                }
+                if (!records.isEmpty()) {
+                    consumer.commitSync();
+                }
             }
+        } catch (org.apache.kafka.common.errors.WakeupException e) {
+            // Expected during shutdown
+            log.debug("Consumer wakeup called");
+        } finally {
+            consumer.close();
+            analyzer.printSummary();
+            log.info("Kafka DLQ consumer stopped");
         }
     }
 
@@ -51,9 +68,8 @@ public class DlqConsumer implements AutoCloseable {
 
     @Override
     public void close() {
-        analyzer.printSummary();
-        consumer.close();
-        log.info("Kafka DLQ consumer stopped");
+        running = false;
+        consumer.wakeup();
     }
 
     private static String getConfig(String key, String defaultValue) {
