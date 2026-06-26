@@ -10,7 +10,8 @@ public class DlqAnalysisSummary {
     private int missingSourceCount;
     private int missingUserKeyCount;
     private int missingBothCount;
-    private final Map<String, Integer> stateBreakdown = new HashMap<>();
+    private final Map<String, Integer> attributeKeyFrequency = new HashMap<>();
+    private final Map<String, Integer> attributeValueBreakdown = new HashMap<>();
 
     public void record(DlqAnalysisResult result) {
         totalMessages++;
@@ -26,8 +27,11 @@ public class DlqAnalysisSummary {
             default -> { }
         }
 
-        if (result.getTmDslState() != null) {
-            stateBreakdown.merge(result.getTmDslState(), 1, Integer::sum);
+        for (Map.Entry<String, String> entry : result.getAttributes().entrySet()) {
+            attributeKeyFrequency.merge(entry.getKey(), 1, Integer::sum);
+            if (entry.getValue() != null) {
+                attributeValueBreakdown.merge(entry.getKey() + "=" + entry.getValue(), 1, Integer::sum);
+            }
         }
     }
 
@@ -51,8 +55,12 @@ public class DlqAnalysisSummary {
         return missingBothCount;
     }
 
-    public Map<String, Integer> getStateBreakdown() {
-        return stateBreakdown;
+    public Map<String, Integer> getAttributeKeyFrequency() {
+        return attributeKeyFrequency;
+    }
+
+    public Map<String, Integer> getAttributeValueBreakdown() {
+        return attributeValueBreakdown;
     }
 
     public int getMissingSourcePercentage() {
@@ -73,7 +81,8 @@ public class DlqAnalysisSummary {
                 + ", missingBothCount=" + missingBothCount
                 + ", missingSourcePct=" + getMissingSourcePercentage()
                 + ", dlqRatePct=" + getDlqRatePercentage()
-                + ", stateBreakdown=" + stateBreakdown
+                + ", attributeKeyFrequency=" + attributeKeyFrequency
+                + ", attributeValueBreakdown=" + attributeValueBreakdown
                 + '}';
     }
 }

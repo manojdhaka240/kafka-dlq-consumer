@@ -1,13 +1,15 @@
 package com.airtel.kafka.dlq.consumer.model;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class DlqKafkaMessage {
 
     private MessageMetadata metadata;
-    private JsonObject payload;
+    private Map<String, JsonElement> attributes = new LinkedHashMap<>();
 
     public MessageMetadata getMetadata() {
         return metadata;
@@ -17,22 +19,23 @@ public class DlqKafkaMessage {
         this.metadata = metadata;
     }
 
-    public JsonObject getPayload() {
-        return payload;
+    public Map<String, JsonElement> getAttributes() {
+        return attributes;
     }
 
-    public void setPayload(JsonObject payload) {
-        this.payload = payload;
+    public void setAttributes(Map<String, JsonElement> attributes) {
+        this.attributes = attributes;
     }
 
-    public String getFirstTmDslState() {
-        JsonArray states = payload.getAsJsonArray("tm_dsl_state");
-        return states.get(0).getAsString();
+    public JsonElement getAttribute(String key) {
+        return attributes.get(key);
     }
 
-    public boolean hasTmDslState() {
-        return payload != null
-                && payload.has("tm_dsl_state")
-                && payload.get("tm_dsl_state").isJsonArray();
+    public boolean hasAttribute(String key) {
+        return attributes.containsKey(key);
+    }
+
+    public Map<String, JsonElement> getAttributesView() {
+        return Collections.unmodifiableMap(attributes);
     }
 }

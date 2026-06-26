@@ -1,22 +1,24 @@
 package com.airtel.kafka.dlq.consumer.analysis;
 
+import java.util.Map;
+
 public class DlqAnalysisResult {
 
     private final DlqFailureReason failureReason;
     private final String source;
     private final String userKey;
-    private final String tmDslState;
+    private final Map<String, String> attributes;
     private final boolean dlqCandidate;
 
     public DlqAnalysisResult(DlqFailureReason failureReason,
                              String source,
                              String userKey,
-                             String tmDslState,
+                             Map<String, String> attributes,
                              boolean dlqCandidate) {
         this.failureReason = failureReason;
         this.source = source;
         this.userKey = userKey;
-        this.tmDslState = tmDslState;
+        this.attributes = attributes;
         this.dlqCandidate = dlqCandidate;
     }
 
@@ -32,8 +34,8 @@ public class DlqAnalysisResult {
         return userKey;
     }
 
-    public String getTmDslState() {
-        return tmDslState;
+    public Map<String, String> getAttributes() {
+        return attributes;
     }
 
     public boolean isDlqCandidate() {

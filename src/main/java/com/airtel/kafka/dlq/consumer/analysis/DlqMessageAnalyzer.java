@@ -3,22 +3,31 @@ package com.airtel.kafka.dlq.consumer.analysis;
 import com.airtel.kafka.dlq.consumer.model.DlqKafkaMessage;
 import com.airtel.kafka.dlq.consumer.model.MessageMetadata;
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
- * Analyzes DLQ Kafka messages where metadata.source or metadata.userKey is absent.
+ * Analyzes DLQ Kafka messages.
  *
- * Expected payload shape:
+ * Fixed structure:
  * <pre>
- * {
- *   "metadata": { "source": "...", "userKey": "..." },
- *   "tm_dsl_state": ["Rajasthan"]
+ * "metadata": {
+ *   "source": "...",
+ *   "userKey": "..."
  * }
  * </pre>
+ *
+ * Plus N additional top-level key-value pairs (e.g. tm_dsl_state, plan_type, etc.).
  */
 public class DlqMessageAnalyzer {
+
+    private static final String METADATA_KEY = "metadata";
 
     private static final Logger log = LoggerFactory.getLogger(DlqMessageAnalyzer.class);
 
@@ -33,13 +42,13 @@ public class DlqMessageAnalyzer {
         String userKey = metadata.getUserKey();
         boolean dlqCandidate = isDlqCandidate(source, userKey);
         DlqFailureReason reason = resolveFailureReason(source, userKey);
-        String state = extractState(message);
+        Map<String, String> attributes = extractAttributes(message);
 
-        DlqAnalysisResult result = new DlqAnalysisResult(reason, source, userKey, state, dlqCandidate);
+        DlqAnalysisResult result = new DlqAnalysisResult(reason, source, userKey, attributes, dlqCandidate);
         summary.record(result);
 
-        log.info("DLQ analysis: reason={}, source={}, userKey={}, state={}, dlqCandidate={}",
-                reason, source, userKey, state, dlqCandidate);
+        log.info("DLQ analysis: reason={}, source={}, userKey={}, attributes={}, dlqCandidate={}",
+                reason, source, userKey, attributes, dlqCandidate);
 
         return result;
     }
@@ -55,8 +64,15 @@ public class DlqMessageAnalyzer {
     private DlqKafkaMessage parseMessage(String rawMessage) {
         JsonObject root = gson.fromJson(rawMessage, JsonObject.class);
         DlqKafkaMessage message = new DlqKafkaMessage();
-        message.setMetadata(gson.fromJson(root.get("metadata"), MessageMetadata.class));
-        message.setPayload(root);
+        message.setMetadata(gson.fromJson(root.get(METADATA_KEY), MessageMetadata.class));
+
+        Map<String, JsonElement> attributes = new LinkedHashMap<>();
+        for (String key : root.keySet()) {
+            if (!METADATA_KEY.equals(key)) {
+                attributes.put(key, root.get(key));
+            }
+        }
+        message.setAttributes(attributes);
         return message;
     }
 
@@ -83,10 +99,22 @@ public class DlqMessageAnalyzer {
         return DlqFailureReason.VALID;
     }
 
-    private String extractState(DlqKafkaMessage message) {
-        if (!message.hasTmDslState()) {
+    private Map<String, String> extractAttributes(DlqKafkaMessage message) {
+        Map<String, String> result = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry : message.getAttributes().entrySet()) {
+            result.put(entry.getKey(), stringifyValue(entry.getValue()));
+        }
+        return result;
+    }
+
+    private String stringifyValue(JsonElement element) {
+        if (element.isJsonArray()) {
+            JsonArray array = element.getAsJsonArray();
+            return array.get(0).getAsString();
+        }
+        if (element.isJsonNull()) {
             return null;
         }
-        return message.getFirstTmDslState();
+        return element.getAsString();
     }
 }

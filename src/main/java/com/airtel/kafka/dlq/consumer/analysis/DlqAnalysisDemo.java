@@ -19,7 +19,9 @@ public class DlqAnalysisDemo {
                     "source": "cdp_ucm_mart.ucm_profile_fs_kpis",
                     "userKey": "9024385536"
                   },
-                  "tm_dsl_state": ["Rajasthan"]
+                  "tm_dsl_state": ["Rajasthan"],
+                  "plan_type": "postpaid",
+                  "lob": "mobile"
                 }
                 """);
 
@@ -29,7 +31,8 @@ public class DlqAnalysisDemo {
                     "source": null,
                     "userKey": "9024385536"
                   },
-                  "tm_dsl_state": ["Rajasthan"]
+                  "tm_dsl_state": ["Rajasthan"],
+                  "circle": "RJ"
                 }
                 """);
 
@@ -39,7 +42,8 @@ public class DlqAnalysisDemo {
                     "source": "cdp_ucm_mart.ucm_profile_fs_kpis",
                     "userKey": null
                   },
-                  "tm_dsl_state": ["Delhi"]
+                  "tm_dsl_state": ["Delhi"],
+                  "segment": "premium"
                 }
                 """);
 
@@ -49,7 +53,8 @@ public class DlqAnalysisDemo {
                     "source": null,
                     "userKey": null
                   },
-                  "tm_dsl_state": []
+                  "tm_dsl_state": [],
+                  "status": "inactive"
                 }
                 """);
 
